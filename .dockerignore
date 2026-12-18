@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!requirements.txt
+!requirements-scraper.txt
+!requirements-task2.txt
+!main.py
+!config/
+!config/articles.json
+!src/
+!src/*.py
+!src/system_prompt.txt
+!content/
+!content/*.md
+!tests/
+!tests/test_*.py
+**/.env*
+**/__pycache__/
