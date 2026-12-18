@@ -1,0 +1,66 @@
+name: Kepler daily sync
+on:
+  schedule:
+    - cron: '17 19 * * *'   # 02:17 the next day in Vietnam (UTC+7)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Compare with Gemini without changing documents
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kepler-daily-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build image and run unit tests
+        run: docker build --progress=plain -t kepler:job .
+
+      - name: Refresh articles and compare Gemini documents
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VECTOR_STORE_ID: ${{ secrets.VECTOR_STORE_ID }}
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          : "${GEMINI_API_KEY:?Missing GEMINI_API_KEY secret}"
+          : "${VECTOR_STORE_ID:?Missing VECTOR_STORE_ID secret}"
+          args=()
+          if [[ "$PREVIEW" == "true" ]]; then args+=(--dry-run); fi
+          docker run --rm -e GEMINI_API_KEY -e VECTOR_STORE_ID kepler:job "${args[@]}" 2>&1 | tee sync.log
+          tail -n 1 sync.log > summary.json
+          python - <<'PY'
+          import json, os
+          with open("summary.json") as f:
+              row = json.load(f)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              print(f"### Kepler · {row['mode']} · {row['finished_utc']}", file=f)
+              print("| Metric | Count |\n| --- | ---: |", file=f)
+              for k, v in row.items():
+                  if isinstance(v, int):
+                      print(f"| {k} | {v} |", file=f)
+          PY
+
+      - name: Keep logs and summary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kepler-sync-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            sync.log
+            summary.json
+          if-no-files-found: warn
+          retention-days: 30
