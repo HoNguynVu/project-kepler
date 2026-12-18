@@ -110,7 +110,26 @@ The default question is **How do I add a YouTube video?** Look for **Files/Asset
 - The default question checks the cited URL against the retrieved sources and prints `YouTube source verified.` on success. Review the steps and the five-bullet limit yourself.
 - A custom question requires retrieval evidence but does not run the YouTube-specific URL checks. Compare its answer with the cited article.
 
-For the [AI Studio preview](ai-studio-build.txt), use the same store ID and key as the CLI. Set server secrets `GEMINI_API_KEY` and `VECTOR_STORE_ID`, use the [system prompt](../src/system_prompt.txt) verbatim, then repeat the default question. The [saved screenshot](screenshots/assistant-youtube.png) shows a sample answer and retrieval details.
+## Build the OptiBot interface
+
+The Python CLI populates a Gemini File Search store. The private Google AI Studio web app queries that same store. This repository contains the build instructions and a sample screenshot. The generated React and Node.js code lives in your AI Studio app.
+
+### Create the app
+
+1. Finish the upload above and run `python -m src.kepler ask` to check the store. Keep the full `fileSearchStores/...` resource name handy.
+2. Open [Google AI Studio Build](https://aistudio.google.com/apps) and choose the **Web app** platform. Copy the entire [OptiBot build prompt](ai-studio-build.txt) into the build input and run it. Include the server request and retrieval instructions. The shorter [system prompt](../src/system_prompt.txt) controls the assistant's replies and is already included in the build prompt.
+3. Open **Settings → Secrets**. For new Gemini web apps, AI Studio normally supplies `GEMINI_API_KEY`. Verify that the key belongs to the project with access to the indexed store. Add `VECTOR_STORE_ID` with just the value after the equals sign in `.env`, including the `fileSearchStores/` prefix. Keep both values on the server. Never paste credentials into the build prompt or client code.
+4. Open **Code** and check that the browser sends only the question to `POST /api/ask`. The Node.js handler should pass the system prompt, question and `tools[0].fileSearch.fileSearchStoreNames` containing the configured store name to Gemini. It should reuse the store without uploading the guides again.
+
+### Verify the preview
+
+In **Preview**, type **How do I add a YouTube video?** into **Ask a question...** and click **Send**. Keep the app private. The preview is enough for this test.
+
+- Compare the instructions with the [YouTube guide](../content/how-to-use-youtube-with-optisigns.md) and open the cited URL. The article ID should be `360051014713`.
+- Expand or inspect **Retrieval Details**. Count entries with `retrievedContext` in `candidates[0].groundingMetadata.groundingChunks`. Show distinct document titles under **Documents**. The [saved example](screenshots/assistant-youtube.png) has two passages from one article. Counts can vary.
+- If the CLI succeeds but the app returns no context, check the app's project, server secrets and File Search tool configuration. Inspect the response metadata before treating the answer as grounded. Keep the actual response and citations visible in the screenshot.
+
+See Google's [Build mode guide](https://ai.google.dev/gemini-api/docs/aistudio-build-mode) and [File Search overview](https://ai.google.dev/gemini-api/docs/file-search#how-it-works).
 
 ## Preview and apply live changes
 
