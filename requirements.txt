@@ -1,0 +1,3 @@
+-r requirements-scraper.txt
+-r requirements-task2.txt
+socksio==1.0.0
