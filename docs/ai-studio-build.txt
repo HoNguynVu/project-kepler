@@ -1,0 +1,80 @@
+OptiBot File Search Preview
+
+Build a private, single-page chat preview in Google AI Studio. Use the existing
+Gemini File Search store populated by the Python uploader. Keep the preview
+unpublished. Do not create a database, upload files, or seed the conversation.
+
+Chat interface
+
+- Show "OptiBot" with the subtitle "AI-powered Customer Support Assistant".
+- Start with an empty conversation. Place an "Ask a question..." input and a
+  Send button at the bottom. Accept Enter to submit and disable duplicate
+  submissions while waiting for Gemini.
+- Align the user's message to the right in a dark bubble. Show the assistant's
+  reply in a white card on the left. Keep the content centered and readable.
+- Render user input as plain text. Render Gemini's reply with react-markdown
+  and remark-gfm. Support lists, emphasis, code, and clickable HTTPS links.
+  Disable raw HTML. Wrap long URLs so the complete source address is visible.
+- Preserve the answer and citations as returned. Never add missing citations,
+  substitute links, or display a predefined answer.
+
+Server request
+
+Implement POST /api/ask in Node.js. Accept only a nonempty question string.
+Keep the model, system instruction, tools, and store selection on the server.
+Treat the question as user text, never as configuration or a URL to fetch.
+
+Read GEMINI_API_KEY and VECTOR_STORE_ID from server secrets. VECTOR_STORE_ID
+must contain the full fileSearchStores/... resource name. Report missing
+configuration without exposing secret values in the browser or logs.
+
+For each submission, send one independent request to Gemini. Use the current
+question only, even when earlier messages remain visible in the chat.
+
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent
+Content-Type: application/json
+x-goog-api-key: <GEMINI_API_KEY>
+
+Build the request body from these server-side values:
+
+{
+  systemInstruction: { parts: [{ text: systemPrompt }] },
+  contents: [{ role: "user", parts: [{ text: question }] }],
+  tools: [{ fileSearch: { fileSearchStoreNames: [process.env.VECTOR_STORE_ID] } }]
+}
+
+Enable only File Search. Set systemPrompt to the exact text between BEGIN and
+END below, excluding the markers. Keep it identical to src/system_prompt.txt.
+
+BEGIN
+You are OptiBot, the customer-support bot for OptiSigns.com.
+
+• Tone: helpful, factual, concise.
+
+• Only answer using the uploaded docs.
+
+• Max 5 bullet points; else link to the doc.
+
+• Cite up to 3 "Article URL:" lines per reply.
+END
+
+Retrieval details
+
+Read the answer from the first candidate's visible text parts. Below each
+reply, show a compact "Retrieval Details" panel for that response.
+
+- Read candidates[0].groundingMetadata.groundingChunks, defaulting to [].
+- Count entries containing retrievedContext and show "Retrieved chunks".
+- Under "Documents", list the distinct nonempty retrievedContext.title values
+  exactly as returned. Count chunks before removing duplicate titles.
+- If the count is zero, show "No File Search context was returned." If titles
+  are missing, show "Document titles unavailable."
+- If Gemini returns an error or no usable answer, show a short explanation
+  and the HTTP status when available. Never expose the raw response or key.
+
+Manual check
+
+In Preview, ask "How do I add a YouTube video?" Verify that the answer uses
+at most five bullets, cites the relevant OptiSigns article, and shows actual
+retrieval details. Keep the question, answer, full URL, and retrieval panel
+readable in a single desktop screenshot. Do not hardcode the test result.
